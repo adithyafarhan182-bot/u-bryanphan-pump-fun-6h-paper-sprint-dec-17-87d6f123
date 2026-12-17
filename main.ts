@@ -42,20 +42,20 @@ const SOL = 1e9;
 // Entry window on the curve: virtual SOL starts near 30 at creation and the
 // curve graduates near 115. Below ~36 the coin is unproven and the 1%-of-real
 // cap makes size tiny; above ~78 most of the move is already gone.
-const VSOL_MIN = 56;
-const VSOL_MAX = 70;
+const VSOL_MIN = 50;
+const VSOL_MAX = 68;
 const MIN_TRADES = 40;
-const MIN_BUYERS = 16;
+const MIN_BUYERS = 22;
 const MAX_AGE_SEC = 900; // waves are young; old coins rarely re-ignite
-const FLOW_RATIO_MIN = 4.0; // decayed buys must dominate decayed sells
-const TARGET_SOL = 0.8; // desired size before the reserve cap
+const FLOW_RATIO_MIN = 4.5; // decayed buys must dominate decayed sells
+const TARGET_SOL = 0.6; // desired size before the reserve cap
 const MAX_POSITIONS = 5;
-const TAKE_PROFIT = 1.55; // price multiple that banks the whole position
-const TRAIL_ARM = 1.1; // trailing stop arms after +10%
-const TRAIL_GIVEBACK = 0.75; // sell if price falls to 75% of peak once armed
-const HARD_STOP = 0.88; // sell at -12% no matter what: waves that dip, die
-const STALE_SEC = 300; // held this long without +10%: free the slot
-const MAX_HOLD_SEC = 1200;
+const TAKE_PROFIT = 1.4; // price multiple that banks the whole position
+const TRAIL_ARM = 1.08; // trailing stop arms after +8%
+const TRAIL_GIVEBACK = 0.72; // sell if price falls to 72% of peak once armed
+const HARD_STOP = 0.91; // sell at -9% no matter what: waves that dip, die
+const STALE_SEC = 240; // held this long without +10%: free the slot
+const MAX_HOLD_SEC = 1000;
 
 const coins = new Map<string, Coin>();
 const held = new Map<string, Held>();

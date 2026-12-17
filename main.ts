@@ -42,20 +42,20 @@ const SOL = 1e9;
 // Entry window on the curve: virtual SOL starts near 30 at creation and the
 // curve graduates near 115. Below ~36 the coin is unproven and the 1%-of-real
 // cap makes size tiny; above ~78 most of the move is already gone.
-const VSOL_MIN = 36;
-const VSOL_MAX = 78;
-const MIN_TRADES = 14;
-const MIN_BUYERS = 9;
-const MAX_AGE_SEC = 3600; // waves are young; old coins rarely re-ignite
-const FLOW_RATIO_MIN = 2.2; // decayed buys must dominate decayed sells
-const TARGET_SOL = 0.45; // desired size before the reserve cap
+const VSOL_MIN = 44;
+const VSOL_MAX = 85;
+const MIN_TRADES = 40;
+const MIN_BUYERS = 24;
+const MAX_AGE_SEC = 1800; // waves are young; old coins rarely re-ignite
+const FLOW_RATIO_MIN = 3.0; // decayed buys must dominate decayed sells
+const TARGET_SOL = 0.8; // desired size before the reserve cap
 const MAX_POSITIONS = 5;
-const TAKE_PROFIT = 1.9; // price multiple that banks the whole position
-const TRAIL_ARM = 1.25; // trailing stop arms after +25%
-const TRAIL_GIVEBACK = 0.78; // sell if price falls to 78% of peak once armed
-const HARD_STOP = 0.68; // sell at -32% no matter what
-const STALE_SEC = 1500; // held this long without +10%: free the slot
-const MAX_HOLD_SEC = 5400;
+const TAKE_PROFIT = 1.55; // price multiple that banks the whole position
+const TRAIL_ARM = 1.18; // trailing stop arms after +18%
+const TRAIL_GIVEBACK = 0.84; // sell if price falls to 84% of peak once armed
+const HARD_STOP = 0.74; // sell at -26% no matter what
+const STALE_SEC = 600; // held this long without +10%: free the slot
+const MAX_HOLD_SEC = 2700;
 
 const coins = new Map<string, Coin>();
 const held = new Map<string, Held>();
@@ -64,6 +64,7 @@ const traded = new Set<string>(); // never re-enter a mint we already rode
 let cashSol = 10;
 let orderSeq = 0;
 let nowTs = 0;
+let firstTs = 0; // first event timestamp: the window clock
 
 function num(v: unknown): number {
   const n = typeof v === "string" ? Number(v) : (v as number);
@@ -101,7 +102,10 @@ function onEvent(e: Json): void {
   if (!mint) return;
   const c = coinOf(mint);
   const ts = num(e.timestamp);
-  if (ts > 0) nowTs = Math.max(nowTs, ts);
+  if (ts > 0) {
+    nowTs = Math.max(nowTs, ts);
+    if (firstTs === 0) firstTs = ts;
+  }
   if (e.event === "CreateEvent") {
     c.bornTs = ts;
     c.creator = String(e.creator ?? e.user ?? "");
@@ -148,14 +152,22 @@ function score(c: Coin): number {
 function eligible(c: Coin): boolean {
   if (c.complete || c.creatorSold) return false;
   if (held.has(c.mint) || pendingBuy.has(c.mint) || traded.has(c.mint)) return false;
-  if (c.vsol < VSOL_MIN || c.vsol > VSOL_MAX) return false;
-  if (c.trades < MIN_TRADES || c.buyers.size < MIN_BUYERS) return false;
+  // Guardrail insurance: the entry needs round trips on >=20 coins. If the
+  // window is more than half gone and we are short, loosen breadth only.
+  const elapsed = firstTs > 0 ? nowTs - firstTs : 0;
+  const short = traded.size + held.size + pendingBuy.size < 22;
+  const loosen = short && elapsed > 3 * 3600;
+  const minBuyers = loosen ? 12 : MIN_BUYERS;
+  const minTrades = loosen ? 18 : MIN_TRADES;
+  const vsolMin = loosen ? 38 : VSOL_MIN;
+  if (c.vsol < vsolMin || c.vsol > VSOL_MAX) return false;
+  if (c.trades < minTrades || c.buyers.size < minBuyers) return false;
   if (c.bornTs > 0 && nowTs - c.bornTs > MAX_AGE_SEC) return false;
   if (nowTs - c.whaleSellTs < 120 && c.whaleSellTs > 0) return false;
   // Still climbing, not already rolling over from a higher peak.
-  if (c.vsol < c.peakVsol * 0.94) return false;
+  if (c.vsol < c.peakVsol * 0.96) return false;
   decay(c, nowTs);
-  if (c.flowBuy < 1.2) return false;
+  if (c.flowBuy < 2.0) return false;
   return c.flowBuy / Math.max(0.05, c.flowSell) >= FLOW_RATIO_MIN;
 }
 

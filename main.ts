@@ -42,20 +42,20 @@ const SOL = 1e9;
 // Entry window on the curve: virtual SOL starts near 30 at creation and the
 // curve graduates near 115. Below ~36 the coin is unproven and the 1%-of-real
 // cap makes size tiny; above ~78 most of the move is already gone.
-const VSOL_MIN = 44;
-const VSOL_MAX = 85;
+const VSOL_MIN = 56;
+const VSOL_MAX = 70;
 const MIN_TRADES = 40;
-const MIN_BUYERS = 24;
-const MAX_AGE_SEC = 1800; // waves are young; old coins rarely re-ignite
-const FLOW_RATIO_MIN = 3.0; // decayed buys must dominate decayed sells
+const MIN_BUYERS = 16;
+const MAX_AGE_SEC = 900; // waves are young; old coins rarely re-ignite
+const FLOW_RATIO_MIN = 4.0; // decayed buys must dominate decayed sells
 const TARGET_SOL = 0.8; // desired size before the reserve cap
 const MAX_POSITIONS = 5;
 const TAKE_PROFIT = 1.55; // price multiple that banks the whole position
-const TRAIL_ARM = 1.18; // trailing stop arms after +18%
-const TRAIL_GIVEBACK = 0.84; // sell if price falls to 84% of peak once armed
-const HARD_STOP = 0.74; // sell at -26% no matter what
-const STALE_SEC = 600; // held this long without +10%: free the slot
-const MAX_HOLD_SEC = 2700;
+const TRAIL_ARM = 1.1; // trailing stop arms after +10%
+const TRAIL_GIVEBACK = 0.75; // sell if price falls to 75% of peak once armed
+const HARD_STOP = 0.88; // sell at -12% no matter what: waves that dip, die
+const STALE_SEC = 300; // held this long without +10%: free the slot
+const MAX_HOLD_SEC = 1200;
 
 const coins = new Map<string, Coin>();
 const held = new Map<string, Held>();
@@ -159,15 +159,15 @@ function eligible(c: Coin): boolean {
   const loosen = short && elapsed > 3 * 3600;
   const minBuyers = loosen ? 12 : MIN_BUYERS;
   const minTrades = loosen ? 18 : MIN_TRADES;
-  const vsolMin = loosen ? 38 : VSOL_MIN;
+  const vsolMin = loosen ? 44 : VSOL_MIN;
   if (c.vsol < vsolMin || c.vsol > VSOL_MAX) return false;
   if (c.trades < minTrades || c.buyers.size < minBuyers) return false;
   if (c.bornTs > 0 && nowTs - c.bornTs > MAX_AGE_SEC) return false;
   if (nowTs - c.whaleSellTs < 120 && c.whaleSellTs > 0) return false;
   // Still climbing, not already rolling over from a higher peak.
-  if (c.vsol < c.peakVsol * 0.96) return false;
+  if (c.vsol < c.peakVsol * 0.9) return false;
   decay(c, nowTs);
-  if (c.flowBuy < 2.0) return false;
+  if (c.flowBuy < 1.0) return false;
   return c.flowBuy / Math.max(0.05, c.flowSell) >= FLOW_RATIO_MIN;
 }
 
